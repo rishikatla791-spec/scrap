@@ -1,0 +1,27 @@
+# Scrape engine + its SQLite database (in the named volume `scrape-data`).
+# n8n runs separately (your local n8n at http://localhost:5678, or n8n Cloud).
+#   docker compose up -d --build                     # engine on http://localhost:8080
+#   docker compose --profile tunnel up -d --build    # + public HTTPS URL, only needed for n8n Cloud
+# Copy the database out at any time:  curl -H "X-Engine-Key: ..." http://localhost:8080/v1/backup -o scrape.db
+services:
+  engine:
+    build: ./engine
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      SQLITE_PATH: /app/data/scrape.db
+    ports:
+      - "${ENGINE_PORT:-8080}:8080"   # host port; set ENGINE_PORT in .env if 8080 is taken
+    volumes:
+      - scrape-data:/app/data
+    shm_size: "1gb"            # headless browser needs shared memory
+
+  tunnel:
+    profiles: ["tunnel"]
+    image: cloudflare/cloudflared:2025.10.0
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://engine:8080
+    depends_on: [engine]
+
+volumes:
+  scrape-data:

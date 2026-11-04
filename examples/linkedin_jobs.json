@@ -1,0 +1,17 @@
+{
+  "batch_name": "linkedin-example",
+  "jobs": [
+    { "job_type": "linkedin_profile", "target": "https://www.linkedin.com/in/satyanadella/" },
+    { "job_type": "linkedin_company", "target": "https://www.linkedin.com/company/anthropicresearch/" },
+    {
+      "job_type": "linkedin_jobs",
+      "target": "data engineer",
+      "payload": { "input": { "location": "Bengaluru, Karnataka, India" }, "limit_per_input": 50 }
+    },
+    {
+      "job_type": "linkedin_posts",
+      "target": "https://www.linkedin.com/in/satyanadella/",
+      "payload": { "discover_by": "profile_url", "limit_per_input": 20 }
+    }
+  ]
+}

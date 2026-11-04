@@ -1,0 +1,461 @@
+{
+  "name": "SCRAPE · 31 Sheets Setup",
+  "nodes": [
+    {
+      "id": "a7b7266e-5a0f-5aee-9f42-fc6dde7975a9",
+      "name": "POST /scrape-sheets-setup",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scrape-sheets-setup",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_INGEST__",
+          "name": "Scrape Ingest Key"
+        }
+      },
+      "webhookId": "fa5f65ac-5de5-5413-91b2-5949c31fcf7e"
+    },
+    {
+      "id": "0bf06a04-89d6-5c52-89e8-60b6745545b4",
+      "name": "Load layout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        240,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "__ENGINE_URL__/v1/export/layout",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      }
+    },
+    {
+      "id": "4fcd7754-c32c-546e-a9d2-c91566679ba9",
+      "name": "Sheet exists?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.document_id }}",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              },
+              "rightValue": ""
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "d20847b4-fe83-53f1-8efd-6de3172cacf4",
+      "name": "Read tabs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        720,
+        -160
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Load layout').first().json.document_id }}?fields=sheets.properties(sheetId,title)",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "__CRED_GOOGLE__",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "Why HTTP: lists every tab id + title in one call."
+    },
+    {
+      "id": "2c9955d7-dfff-53f6-8c8b-4f002d2872ac",
+      "name": "Plan layout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        960,
+        -160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__ENGINE_URL__/v1/export/sheet-plan",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ tabs: ($json.sheets || []).map(s => s.properties), rebuild: $('POST /scrape-sheets-setup').first().json.body?.rebuild === true }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      },
+      "notes": "Engine returns the designed layout: colours, banding, filters, widths, number formats."
+    },
+    {
+      "id": "65f5ea57-256a-5dc1-80bf-946579867024",
+      "name": "Anything to change?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1200,
+        -160
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.changed_tabs.length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "e78cf290-92bc-5b69-8f9c-2e975f7639a0",
+      "name": "Apply layout",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        1440,
+        -220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "=https://sheets.googleapis.com/v4/spreadsheets/{{ $('Load layout').first().json.document_id }}:batchUpdate",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "options": {
+          "timeout": 60000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.batch_body) }}"
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "__CRED_GOOGLE__",
+          "name": "Google Sheets account"
+        }
+      },
+      "notes": "Why HTTP: one batchUpdate builds every tab with its formatting."
+    },
+    {
+      "id": "ccae16f5-b797-5c74-82fd-c489410d1a09",
+      "name": "Respond existing",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1680,
+        -160
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, created: false, url: $('Load layout').first().json.url, changed_tabs: $('Plan layout').first().json.changed_tabs } }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "85c24057-98c4-5e74-992d-0bebb0c02ac3",
+      "name": "Create spreadsheet",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        720,
+        80
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://sheets.googleapis.com/v4/spreadsheets",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "googleSheetsOAuth2Api",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.create_body) }}",
+        "options": {
+          "timeout": 60000
+        }
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "__CRED_GOOGLE__",
+          "name": "Google Sheets account"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "notes": "Why HTTP: one Sheets API call creates all six tabs with bold, frozen header rows; the Google Sheets node creates tabs without headers."
+    },
+    {
+      "id": "c559e077-2366-5d14-a889-2f423cfee961",
+      "name": "Save sheet id",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        960,
+        40
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__ENGINE_URL__/v1/export/config",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ document_id: $json.spreadsheetId, url: $json.spreadsheetUrl }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      }
+    },
+    {
+      "id": "9bfc4c0a-e404-5210-88b6-86a2bb1e90a6",
+      "name": "Respond created",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1200,
+        40
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: true, created: true, url: $json.url } }}",
+        "options": {
+          "responseCode": 201
+        }
+      }
+    },
+    {
+      "id": "fe2e8e5a-585d-5d9a-afeb-f147b0216dfd",
+      "name": "Respond failed",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        960,
+        220
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error?.message ?? 'Google Sheets call failed' } }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "b854e8b0-b573-5104-b431-e1956a9d974d",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -260
+      ],
+      "parameters": {
+        "content": "## SCRAPE · 31 Sheets Setup\nOne-time: creates the 'Scrape Data' Google Sheet (6 tabs + headers) and stores its id in the engine.",
+        "width": 420,
+        "height": 160
+      }
+    }
+  ],
+  "connections": {
+    "POST /scrape-sheets-setup": {
+      "main": [
+        [
+          {
+            "node": "Load layout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load layout": {
+      "main": [
+        [
+          {
+            "node": "Sheet exists?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Sheet exists?": {
+      "main": [
+        [
+          {
+            "node": "Read tabs",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create spreadsheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read tabs": {
+      "main": [
+        [
+          {
+            "node": "Plan layout",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Plan layout": {
+      "main": [
+        [
+          {
+            "node": "Anything to change?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Anything to change?": {
+      "main": [
+        [
+          {
+            "node": "Apply layout",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond existing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Apply layout": {
+      "main": [
+        [
+          {
+            "node": "Respond existing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create spreadsheet": {
+      "main": [
+        [
+          {
+            "node": "Save sheet id",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save sheet id": {
+      "main": [
+        [
+          {
+            "node": "Respond created",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "__WF_BRAIN__",
+    "saveDataSuccessExecution": "all",
+    "saveDataErrorExecution": "all"
+  }
+}

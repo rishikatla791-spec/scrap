@@ -1,0 +1,43 @@
+{
+  "batch_name": "example-mixed",
+  "fresh_hours": 24,
+  "jobs": [
+    {
+      "job_type": "sitemap",
+      "target": "https://quotes.toscrape.com/sitemap.xml",
+      "payload": { "include": "/page/", "limit": 1000 }
+    },
+    {
+      "job_type": "crawl",
+      "target": "https://books.toscrape.com/",
+      "payload": {
+        "max_depth": 2,
+        "max_pages": 300,
+        "include": "catalogue/",
+        "selectors": {
+          "titles": "article.product_pod h3 a::attr(title)[]",
+          "prices": ".price_color::text[]"
+        },
+        "extract": {
+          "entity_type": "book",
+          "key_fields": ["title"],
+          "instructions": "One record per book listed on the page.",
+          "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["title", "price", "in_stock", "rating"],
+            "properties": {
+              "title": { "type": "string" },
+              "price": { "type": "string" },
+              "in_stock": { "type": "boolean" },
+              "rating": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
+    { "job_type": "linkedin_company", "target": "https://www.linkedin.com/company/anthropicresearch" },
+    { "job_type": "linkedin_profile", "target": "https://www.linkedin.com/in/some-public-profile" },
+    { "job_type": "linkedin_jobs", "target": "data engineer", "payload": { "input": { "location": "Bengaluru, India" } } }
+  ]
+}

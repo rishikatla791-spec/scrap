@@ -1,0 +1,551 @@
+{
+  "name": "SCRAPE · 10 Dispatcher",
+  "nodes": [
+    {
+      "id": "844aecd1-68cd-5bfb-87e1-fa8710a8de17",
+      "name": "Every 2 min",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "810404fa-4954-562d-8644-23b87032f8bc",
+      "name": "Dispatch web jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__ENGINE_URL__/v1/dispatch/web",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 60000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ worker: 'n8n-dispatcher' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 3000,
+      "notes": "Returns at once with the number claimed; results and job status land in SQLite."
+    },
+    {
+      "id": "2290bcf9-9fd9-5883-9d7d-ef8f6cb9cc87",
+      "name": "Engine unreachable",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        60
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "0f33b9f9-7024-5782-8106-bf08c97f98f1",
+              "name": "source",
+              "value": "n8n_error",
+              "type": "string"
+            },
+            {
+              "id": "8b4491c2-47e4-561b-b2c0-48abb53936a8",
+              "name": "workflow_name",
+              "value": "={{ $workflow.name }}",
+              "type": "string"
+            },
+            {
+              "id": "a9f71935-3dbb-506d-bf9b-deab71781596",
+              "name": "node_name",
+              "value": "Engine unreachable",
+              "type": "string"
+            },
+            {
+              "id": "6847f98c-c8ea-5496-8399-fbc1c6d2c90d",
+              "name": "execution_id",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "f0ddc157-b805-5123-95c1-80f73903a542",
+              "name": "error_class",
+              "value": "engine_unreachable",
+              "type": "string"
+            },
+            {
+              "id": "ceb40d1b-3eed-5913-b045-af8e7d38cf42",
+              "name": "error_message",
+              "value": "={{ (typeof $json.error === 'string' ? $json.error : JSON.stringify($json.error ?? $json)).slice(0, 2000) }}",
+              "type": "string"
+            },
+            {
+              "id": "64d3a0a2-d7d3-5624-b35e-a70c13a0d66f",
+              "name": "domain",
+              "value": "",
+              "type": "string"
+            },
+            {
+              "id": "f3ff88bb-213b-51e9-a8ae-82c5d3c83a90",
+              "name": "context",
+              "value": "={{ {} }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "139bf527-ef2c-55a2-95fa-e3e31e84d2d3",
+      "name": "Dispatch LinkedIn jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        260,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__ENGINE_URL__/v1/dispatch/linkedin",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ worker: 'n8n-dispatcher' }) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "dc80ed4d-f158-5ed3-9505-f525a8e404d5",
+      "name": "Provider errors?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        520,
+        280
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ ($json.errors || []).length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "49517b0f-d0ae-57e5-ac5e-96809f1931c1",
+      "name": "Provider submit failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6e77afdb-7327-55ef-a0b0-302059ffc987",
+              "name": "source",
+              "value": "provider",
+              "type": "string"
+            },
+            {
+              "id": "8b4491c2-47e4-561b-b2c0-48abb53936a8",
+              "name": "workflow_name",
+              "value": "={{ $workflow.name }}",
+              "type": "string"
+            },
+            {
+              "id": "b218bf4d-47f6-50cd-8a86-b743af862d35",
+              "name": "node_name",
+              "value": "Provider submit failed",
+              "type": "string"
+            },
+            {
+              "id": "6847f98c-c8ea-5496-8399-fbc1c6d2c90d",
+              "name": "execution_id",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "72865420-f56a-5f29-b6d5-4b03c58e3b9f",
+              "name": "error_class",
+              "value": "provider_error",
+              "type": "string"
+            },
+            {
+              "id": "dfc97d3a-6f79-540c-bffc-0171b15fa23a",
+              "name": "error_message",
+              "value": "={{ JSON.stringify($json.errors ?? $json.error).slice(0, 2000) }}",
+              "type": "string"
+            },
+            {
+              "id": "bbb25cf0-c8e2-549e-bef1-d1a1d2abf7e6",
+              "name": "domain",
+              "value": "linkedin.com",
+              "type": "string"
+            },
+            {
+              "id": "ac4c85b7-c8a4-5fd1-aa3e-bec9308cc649",
+              "name": "context",
+              "value": "={{ { provider: $json.provider, runs: $json.runs } }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "af682bd9-9390-5fc6-8323-2ca31689c1fe",
+      "name": "Poll providers",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        260,
+        560
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__ENGINE_URL__/v1/linkedin/poll",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      },
+      "onError": "continueErrorOutput"
+    },
+    {
+      "id": "69bf345e-0cfc-5c0a-b4a8-7d51582b527e",
+      "name": "Poll errors?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        520,
+        540
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ ($json.errors || []).length }}",
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              },
+              "rightValue": 0
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      }
+    },
+    {
+      "id": "d2e46825-097e-5d43-8848-aac61914e4cb",
+      "name": "Provider poll failed",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        780,
+        560
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6e77afdb-7327-55ef-a0b0-302059ffc987",
+              "name": "source",
+              "value": "provider",
+              "type": "string"
+            },
+            {
+              "id": "8b4491c2-47e4-561b-b2c0-48abb53936a8",
+              "name": "workflow_name",
+              "value": "={{ $workflow.name }}",
+              "type": "string"
+            },
+            {
+              "id": "5e9757c7-7d13-591c-bd7a-cbef17197f09",
+              "name": "node_name",
+              "value": "Provider poll failed",
+              "type": "string"
+            },
+            {
+              "id": "6847f98c-c8ea-5496-8399-fbc1c6d2c90d",
+              "name": "execution_id",
+              "value": "={{ $execution.id }}",
+              "type": "string"
+            },
+            {
+              "id": "7b8c3355-1866-5653-a20f-0583a54296c7",
+              "name": "error_class",
+              "value": "provider_failed",
+              "type": "string"
+            },
+            {
+              "id": "dfc97d3a-6f79-540c-bffc-0171b15fa23a",
+              "name": "error_message",
+              "value": "={{ JSON.stringify($json.errors ?? $json.error).slice(0, 2000) }}",
+              "type": "string"
+            },
+            {
+              "id": "bbb25cf0-c8e2-549e-bef1-d1a1d2abf7e6",
+              "name": "domain",
+              "value": "linkedin.com",
+              "type": "string"
+            },
+            {
+              "id": "f3ff88bb-213b-51e9-a8ae-82c5d3c83a90",
+              "name": "context",
+              "value": "={{ {} }}",
+              "type": "object"
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "1293f806-d0d9-56e4-b8f8-bcc0db95c217",
+      "name": "Ask Claude brain",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.1,
+      "position": [
+        1040,
+        300
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "value": "__WF_BRAIN__",
+          "mode": "id"
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": false
+        }
+      },
+      "notes": "Hands incidents from 'Dispatcher' to SCRAPE · 90 Claude Brain"
+    },
+    {
+      "id": "cfcf3e67-0071-5527-aaab-66567e0360dd",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -260
+      ],
+      "parameters": {
+        "content": "## SCRAPE · 10 Dispatcher\nEvery tick: engine claims fair, policy-respecting slices of the queue; LinkedIn goes to the provider.",
+        "width": 420,
+        "height": 160
+      }
+    }
+  ],
+  "connections": {
+    "Every 2 min": {
+      "main": [
+        [
+          {
+            "node": "Dispatch web jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Dispatch LinkedIn jobs",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Poll providers",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch web jobs": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Engine unreachable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dispatch LinkedIn jobs": {
+      "main": [
+        [
+          {
+            "node": "Provider errors?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Provider submit failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provider errors?": {
+      "main": [
+        [
+          {
+            "node": "Provider submit failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll providers": {
+      "main": [
+        [
+          {
+            "node": "Poll errors?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Provider poll failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Poll errors?": {
+      "main": [
+        [
+          {
+            "node": "Provider poll failed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Engine unreachable": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude brain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provider submit failed": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude brain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Provider poll failed": {
+      "main": [
+        [
+          {
+            "node": "Ask Claude brain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "__WF_BRAIN__",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  }
+}

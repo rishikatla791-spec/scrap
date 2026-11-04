@@ -1,0 +1,232 @@
+{
+  "name": "SCRAPE · 01 Ingest API",
+  "nodes": [
+    {
+      "id": "832c5cca-09cc-5b53-9619-e7688640b7ac",
+      "name": "POST /scrape-jobs",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "scrape-jobs",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_INGEST__",
+          "name": "Scrape Ingest Key"
+        }
+      },
+      "webhookId": "1826ea85-bf19-57c4-a54a-731bbf5f170b"
+    },
+    {
+      "id": "a7966fb5-5516-5cbf-9571-bce48e5e224b",
+      "name": "Enqueue jobs",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        260,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "__ENGINE_URL__/v1/enqueue",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 120000
+        },
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}"
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      },
+      "onError": "continueErrorOutput",
+      "notes": "Validation, dedupe, LinkedIn guard and batch creation all live in the engine (store.enqueue)."
+    },
+    {
+      "id": "442daf46-0cda-5809-9b29-78c2c8f05a6f",
+      "name": "Respond 202",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        520,
+        -100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseCode": 202
+        }
+      }
+    },
+    {
+      "id": "d849f218-ea9b-57c0-904c-8806c9b4e112",
+      "name": "Respond 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        520,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { ok: false, error: $json.error?.message ?? 'invalid request', example: { jobs: [ { job_type: 'web_page', target: 'https://example.com/' } ] } } }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    },
+    {
+      "id": "ba78c844-f6b5-554b-8ab2-5aea110d3755",
+      "name": "GET /scrape-stats",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        320
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "scrape-stats",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_INGEST__",
+          "name": "Scrape Ingest Key"
+        }
+      },
+      "webhookId": "7947c87d-8fe5-5495-986f-3e72e8ab404a"
+    },
+    {
+      "id": "d60f44fc-4e1b-501d-b736-ca427a6b558f",
+      "name": "Load stats",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        260,
+        320
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "__ENGINE_URL__/v1/stats",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 30000
+        }
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "__CRED_ENGINE__",
+          "name": "Scrape Engine Key"
+        }
+      }
+    },
+    {
+      "id": "745a4694-a942-59b8-911a-09020f3bcf08",
+      "name": "Respond stats",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        520,
+        320
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "68eda7fb-68a4-5f72-819c-d40897b9842e",
+      "name": "About",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        0,
+        -260
+      ],
+      "parameters": {
+        "content": "## SCRAPE · 01 Ingest API\nPOST jobs in, GET stats out. Both require the X-Api-Key header (Scrape Ingest Key).",
+        "width": 420,
+        "height": 160
+      }
+    }
+  ],
+  "connections": {
+    "POST /scrape-jobs": {
+      "main": [
+        [
+          {
+            "node": "Enqueue jobs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enqueue jobs": {
+      "main": [
+        [
+          {
+            "node": "Respond 202",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Respond 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GET /scrape-stats": {
+      "main": [
+        [
+          {
+            "node": "Load stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load stats": {
+      "main": [
+        [
+          {
+            "node": "Respond stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "__WF_BRAIN__",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all"
+  }
+}
